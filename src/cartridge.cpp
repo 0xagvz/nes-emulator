@@ -40,3 +40,21 @@ bool cartridge::write(uint16_t addr, uint8_t data) {
     }
     return false;
 }
+
+bool cartridge::ppu_read(uint16_t addr, uint8_t &data) {
+    if (addr <= 0x1FFF) {
+        data = chr[addr];
+        return true;
+    }
+    return false;
+}
+
+bool cartridge::ppu_write(uint16_t addr, uint8_t data) {
+    if (addr <= 0x1FFF) {
+        if (chr_banks == 0) {
+            chr[addr] = data;
+            return true;
+        }
+    }
+    return false;
+}

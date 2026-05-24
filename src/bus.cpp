@@ -10,14 +10,17 @@ uint8_t bus::write(uint16_t ram_address, uint8_t data) {
         // RAM
         ram_instance.write(ram_address, data);
     } else if (ram_address < 0x4000) {
-        // PPU
+        // PPU (Mirrored every 8 bytes)
+        ppu_instance.write(ram_address & 0x0007, data);
     } else if (ram_address < 0x4018) {
         // APU and I/O
     } else if (ram_address < 0x4020) {
         // None
     } else if (ram_address <= 0xFFFF) {
         // Cartridge
-        cart->write(ram_address, data);
+        if (cart != nullptr) {
+            cart->write(ram_address, data);
+        }
     }
     return 0;
 }
@@ -27,7 +30,8 @@ uint8_t bus::read(uint16_t ram_address) {
         // RAM
         return ram_instance.read(ram_address);
     } else if (ram_address < 0x4000) {
-        // PPU
+        // PPU (Mirrored every 8 bytes)
+        return ppu_instance.read(ram_address & 0x0007);
     } else if (ram_address < 0x4018) {
         // APU and I/O
     } else if (ram_address < 0x4020) {
@@ -35,7 +39,9 @@ uint8_t bus::read(uint16_t ram_address) {
     } else if (ram_address <= 0xFFFF) {
         // Cartridge
         uint8_t data = 0;
-        cart->read(ram_address, data);
+        if (cart != nullptr) {
+            cart->read(ram_address, data);
+        }
         return data;
     }
     return 0;

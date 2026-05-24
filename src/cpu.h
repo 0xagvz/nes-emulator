@@ -1,7 +1,7 @@
+#pragma once
 #include <cstdint>
 #include <array>
 #include <string>
-#
 
 class bus;
 
@@ -23,6 +23,8 @@ class cpu{
         cpu(bus *bus_ptr);
         void reset();
         void execute_instruction();
+        
+        void nmi();
 
         void ConnectBus(bus *n) { bus_ptr = n; }
 

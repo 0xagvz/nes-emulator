@@ -21,7 +21,6 @@ cpu::cpu(bus *b){
         {"CPX",&cpu::CPX,&cpu::IMM,2}, {"SBC",&cpu::SBC,&cpu::IZX,6}, {"???",&cpu::NOP,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,8}, {"CPX",&cpu::CPX,&cpu::ZP0,3}, {"SBC",&cpu::SBC,&cpu::ZP0,3}, {"INC",&cpu::INC,&cpu::ZP0,5}, {"???",&cpu::XXX,&cpu::IMP,5}, {"INX",&cpu::INX,&cpu::IMP,2}, {"SBC",&cpu::SBC,&cpu::IMM,2}, {"NOP",&cpu::NOP,&cpu::IMP,2}, {"???",&cpu::SBC,&cpu::IMP,2}, {"CPX",&cpu::CPX,&cpu::ABS,4}, {"SBC",&cpu::SBC,&cpu::ABS,4}, {"INC",&cpu::INC,&cpu::ABS,6}, {"???",&cpu::XXX,&cpu::IMP,6},
         {"BEQ",&cpu::BEQ,&cpu::REL,2}, {"SBC",&cpu::SBC,&cpu::IZY,5}, {"???",&cpu::XXX,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,8}, {"???",&cpu::NOP,&cpu::IMP,4}, {"SBC",&cpu::SBC,&cpu::ZPX,4}, {"INC",&cpu::INC,&cpu::ZPX,6}, {"???",&cpu::XXX,&cpu::IMP,6}, {"SED",&cpu::SED,&cpu::IMP,2}, {"SBC",&cpu::SBC,&cpu::ABY,4}, {"NOP",&cpu::NOP,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,7}, {"???",&cpu::NOP,&cpu::IMP,4}, {"SBC",&cpu::SBC,&cpu::ABX,4}, {"INC",&cpu::INC,&cpu::ABX,7}, {"???",&cpu::XXX,&cpu::IMP,7},
     }};
-    reset();
 }
 
 uint8_t cpu::fetch(){
@@ -32,6 +31,24 @@ uint8_t cpu::fetch(){
     else
         fetched = bus_ptr->read(addr_abs);
     return fetched;
+}
+
+void cpu::nmi() {
+    bus_ptr->write(0x0100 + sp, (pc >> 8) & 0x00FF);
+    sp--;
+    bus_ptr->write(0x0100 + sp, pc & 0x00FF);
+    sp--;
+
+    setFlag(B, 0);
+    setFlag(U, 1);
+    setFlag(I, 1);
+    bus_ptr->write(0x0100 + sp, status);
+    sp--;
+
+    addr_abs = 0xFFFA;
+    uint16_t lo = bus_ptr->read(addr_abs + 0);
+    uint16_t hi = bus_ptr->read(addr_abs + 1);
+    pc = (hi << 8) | lo;
 }
 
 void cpu::reset()
@@ -47,8 +64,12 @@ void cpu::reset()
 void cpu::execute_instruction()
 {
     opcode = bus_ptr->read(pc);
+    uint16_t old_pc = pc;
     pc++;
     addr_abs = (this->*lookup[opcode].function_addressing)();
+    
+    printf("PC: %04X  OPCODE: %02X  INST: %s\n", old_pc, opcode, lookup[opcode].name.c_str());
+
     (this->*lookup[opcode].function_instruction)();
     uint8_t cycles = lookup[opcode].cycles;
 }
@@ -67,6 +88,7 @@ void cpu::setFlag(FLAGS f, bool v)
 }
 
 // Opcodes stub
+// Sabras vos lo que me costo escribir todo esto ajsjkajkda
 uint16_t cpu::ADC() { 
     fetch();
     
