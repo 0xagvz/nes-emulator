@@ -1,0 +1,42 @@
+#include "cartridge.h"
+#include <iostream>
+#include <fstream>
+#include <cstdint>
+
+cartridge::cartridge(const std::string &file) {    
+    std::ifstream ifs(file, std::ios::binary);
+    if (!ifs.is_open()) {
+        throw std::runtime_error("Failed to open game: " + file);
+    }
+
+    // Read the header
+    uint8_t header[16];
+    ifs.read(reinterpret_cast<char*>(header), 16);
+    chr_banks = header[5];
+    prg_banks = header[4];
+
+    nmapper = (header[7] & 0xF0) | (header[6] >> 4);
+
+    prg.resize(prg_banks * 16384);
+    ifs.read(reinterpret_cast<char*>(prg.data()), prg.size());
+
+    chr.resize(chr_banks * 8192);
+    ifs.read(reinterpret_cast<char*>(chr.data()), chr.size());
+
+};
+
+bool cartridge::read(uint16_t addr, uint8_t &data) {
+    if (addr >= 0x8000) {
+        data = prg[addr % prg.size()];
+        return true;
+    }
+    return false;
+}
+
+bool cartridge::write(uint16_t addr, uint8_t data) {
+    if (addr >= 0x8000) {
+        prg[addr % prg.size()] = data;
+        return true;
+    }
+    return false;
+}

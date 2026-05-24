@@ -1,6 +1,7 @@
 #include "bus.h"
 #include <cstdio>
 #include "ram.h"
+#include "cartridge.h"
 
 ram ram_instance;
 
@@ -13,9 +14,10 @@ uint8_t bus::write(uint16_t ram_address, uint8_t data) {
     } else if (ram_address < 0x4018) {
         // APU and I/O
     } else if (ram_address < 0x4020) {
-        // deshabilitado
+        // None
     } else if (ram_address <= 0xFFFF) {
-        // Cartucho
+        // Cartridge
+        cart->write(ram_address, data);
     }
     return 0;
 }
@@ -29,9 +31,12 @@ uint8_t bus::read(uint16_t ram_address) {
     } else if (ram_address < 0x4018) {
         // APU and I/O
     } else if (ram_address < 0x4020) {
-        // deshabilitado
+        // None
     } else if (ram_address <= 0xFFFF) {
-        // Cartucho
+        // Cartridge
+        uint8_t data = 0;
+        cart->read(ram_address, data);
+        return data;
     }
     return 0;
 }

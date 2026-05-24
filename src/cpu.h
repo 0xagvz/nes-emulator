@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <array>
 #include <string>
+#
 
 class bus;
 
@@ -19,7 +20,7 @@ class cpu{
 
         std::array<opsec, 256> lookup;
         
-        cpu();
+        cpu(bus *bus_ptr);
         void reset();
         void execute_instruction();
 

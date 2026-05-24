@@ -1,9 +1,8 @@
 #include "cpu.h"
 #include "bus.h"
 
-cpu::cpu()
-{
-    reset();
+cpu::cpu(bus *b){
+    bus_ptr = b;
     lookup = {{
         {"BRK",&cpu::BRK,&cpu::IMM,7}, {"ORA",&cpu::ORA,&cpu::IZX,6}, {"???",&cpu::XXX,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,8}, {"???",&cpu::NOP,&cpu::IMP,3}, {"ORA",&cpu::ORA,&cpu::ZP0,3}, {"ASL",&cpu::ASL,&cpu::ZP0,5}, {"???",&cpu::XXX,&cpu::IMP,5}, {"PHP",&cpu::PHP,&cpu::IMP,3}, {"ORA",&cpu::ORA,&cpu::IMM,2}, {"ASL",&cpu::ASL,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,2}, {"???",&cpu::NOP,&cpu::IMP,4}, {"ORA",&cpu::ORA,&cpu::ABS,4}, {"ASL",&cpu::ASL,&cpu::ABS,6}, {"???",&cpu::XXX,&cpu::IMP,6},
         {"BPL",&cpu::BPL,&cpu::REL,2}, {"ORA",&cpu::ORA,&cpu::IZY,5}, {"???",&cpu::XXX,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,8}, {"???",&cpu::NOP,&cpu::IMP,4}, {"ORA",&cpu::ORA,&cpu::ZPX,4}, {"ASL",&cpu::ASL,&cpu::ZPX,6}, {"???",&cpu::XXX,&cpu::IMP,6}, {"CLC",&cpu::CLC,&cpu::IMP,2}, {"ORA",&cpu::ORA,&cpu::ABY,4}, {"???",&cpu::NOP,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,7}, {"???",&cpu::NOP,&cpu::IMP,4}, {"ORA",&cpu::ORA,&cpu::ABX,4}, {"ASL",&cpu::ASL,&cpu::ABX,7}, {"???",&cpu::XXX,&cpu::IMP,7},
@@ -22,6 +21,7 @@ cpu::cpu()
         {"CPX",&cpu::CPX,&cpu::IMM,2}, {"SBC",&cpu::SBC,&cpu::IZX,6}, {"???",&cpu::NOP,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,8}, {"CPX",&cpu::CPX,&cpu::ZP0,3}, {"SBC",&cpu::SBC,&cpu::ZP0,3}, {"INC",&cpu::INC,&cpu::ZP0,5}, {"???",&cpu::XXX,&cpu::IMP,5}, {"INX",&cpu::INX,&cpu::IMP,2}, {"SBC",&cpu::SBC,&cpu::IMM,2}, {"NOP",&cpu::NOP,&cpu::IMP,2}, {"???",&cpu::SBC,&cpu::IMP,2}, {"CPX",&cpu::CPX,&cpu::ABS,4}, {"SBC",&cpu::SBC,&cpu::ABS,4}, {"INC",&cpu::INC,&cpu::ABS,6}, {"???",&cpu::XXX,&cpu::IMP,6},
         {"BEQ",&cpu::BEQ,&cpu::REL,2}, {"SBC",&cpu::SBC,&cpu::IZY,5}, {"???",&cpu::XXX,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,8}, {"???",&cpu::NOP,&cpu::IMP,4}, {"SBC",&cpu::SBC,&cpu::ZPX,4}, {"INC",&cpu::INC,&cpu::ZPX,6}, {"???",&cpu::XXX,&cpu::IMP,6}, {"SED",&cpu::SED,&cpu::IMP,2}, {"SBC",&cpu::SBC,&cpu::ABY,4}, {"NOP",&cpu::NOP,&cpu::IMP,2}, {"???",&cpu::XXX,&cpu::IMP,7}, {"???",&cpu::NOP,&cpu::IMP,4}, {"SBC",&cpu::SBC,&cpu::ABX,4}, {"INC",&cpu::INC,&cpu::ABX,7}, {"???",&cpu::XXX,&cpu::IMP,7},
     }};
+    reset();
 }
 
 uint8_t cpu::fetch(){
