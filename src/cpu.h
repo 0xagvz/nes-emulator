@@ -7,6 +7,8 @@ class bus;
 class cpu{
     public:
 
+        uint8_t fetch();
+        uint8_t fetched; 
         struct opsec
         {
             std::string name;
@@ -54,12 +56,32 @@ class cpu{
         uint16_t TSX(); uint16_t TXA(); uint16_t TXS(); uint16_t TYA();
         uint16_t XXX();
         
+        // Registers
+        uint8_t opcode;
         uint16_t pc; 
         uint8_t sp;  
         uint8_t a;   
         uint8_t x;   
         uint8_t y;   
         uint8_t status; 
+        uint16_t addr_abs;
+        uint16_t addr_rel;
+
+        // Flags
+
+        enum FLAGS {
+            C = (1 << 0), // Carry
+            Z = (1 << 1), // Zero
+            I = (1 << 2), // Interrupt Disable
+            D = (1 << 3), // Decimal Mode
+            B = (1 << 4), // Break
+            U = (1 << 5), // Unused
+            V = (1 << 6), // Overflow
+            N = (1 << 7)  // Negative
+        };
+
+        uint8_t getFlag(FLAGS f);
+        void setFlag(FLAGS f, bool v);
 
     private:
         bus *bus_ptr = nullptr;
