@@ -16,6 +16,7 @@ cartridge::cartridge(const std::string &file) {
     prg_banks = header[4];
 
     nmapper = (header[7] & 0xF0) | (header[6] >> 4);
+    vertical_mirroring = (header[6] & 0x01) != 0;
 
     prg.resize(prg_banks * 16384);
     ifs.read(reinterpret_cast<char*>(prg.data()), prg.size());

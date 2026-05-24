@@ -61,6 +61,8 @@ class cpu{
         
         // Registers
         uint8_t opcode;
+        uint8_t last_cycles = 0;
+        uint8_t extra_cycles = 0;
         uint16_t pc; 
         uint8_t sp;  
         uint8_t a;   

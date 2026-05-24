@@ -20,4 +20,5 @@ class cartridge{
         uint8_t prg_banks;
         uint8_t chr_banks;
         uint8_t nmapper; 
+        bool vertical_mirroring;
 };

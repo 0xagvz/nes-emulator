@@ -64,14 +64,12 @@ void cpu::reset()
 void cpu::execute_instruction()
 {
     opcode = bus_ptr->read(pc);
-    uint16_t old_pc = pc;
     pc++;
-    addr_abs = (this->*lookup[opcode].function_addressing)();
-    
-    printf("PC: %04X  OPCODE: %02X  INST: %s\n", old_pc, opcode, lookup[opcode].name.c_str());
-
-    (this->*lookup[opcode].function_instruction)();
-    uint8_t cycles = lookup[opcode].cycles;
+    extra_cycles = 0;
+    uint8_t additional_cycle1 = (this->*lookup[opcode].function_addressing)();
+    uint8_t additional_cycle2 = (this->*lookup[opcode].function_instruction)();
+    extra_cycles += (additional_cycle1 & additional_cycle2);
+    last_cycles = lookup[opcode].cycles + extra_cycles;
 }
 
 uint8_t cpu::getFlag(FLAGS f)
@@ -125,20 +123,38 @@ uint16_t cpu::ASL() {
 }
 
 uint16_t cpu::BCC() { 
-    fetch();
-    if (getFlag(C) == 0) pc += (int8_t)fetched;
+    if (getFlag(C) == 0) {
+        uint16_t old_pc = pc;
+        pc += addr_rel;
+        extra_cycles++;
+        if ((old_pc & 0xFF00) != (pc & 0xFF00)) {
+            extra_cycles++;
+        }
+    }
     return 0;
 }
 
 uint16_t cpu::BCS() { 
-    fetch();
-    if (getFlag(C) == 1) pc += (int8_t)fetched;
+    if (getFlag(C) == 1) {
+        uint16_t old_pc = pc;
+        pc += addr_rel;
+        extra_cycles++;
+        if ((old_pc & 0xFF00) != (pc & 0xFF00)) {
+            extra_cycles++;
+        }
+    }
     return 0;
 }
 
 uint16_t cpu::BEQ() { 
-    fetch();
-    if (getFlag(Z) == 1) pc += (int8_t)fetched;
+    if (getFlag(Z) == 1) {
+        uint16_t old_pc = pc;
+        pc += addr_rel;
+        extra_cycles++;
+        if ((old_pc & 0xFF00) != (pc & 0xFF00)) {
+            extra_cycles++;
+        }
+    }
     return 0;
 }
 
@@ -152,44 +168,77 @@ uint16_t cpu::BIT() {
 }
 
 uint16_t cpu::BMI() { 
-    fetch();
-    if (getFlag(N) == 1) pc += (int8_t)fetched;
+    if (getFlag(N) == 1) {
+        uint16_t old_pc = pc;
+        pc += addr_rel;
+        extra_cycles++;
+        if ((old_pc & 0xFF00) != (pc & 0xFF00)) {
+            extra_cycles++;
+        }
+    }
     return 0;
 }
 
 uint16_t cpu::BNE() { 
-    fetch();
-    if (getFlag(Z) == 0) pc += (int8_t)fetched;
+    if (getFlag(Z) == 0) {
+        uint16_t old_pc = pc;
+        pc += addr_rel;
+        extra_cycles++;
+        if ((old_pc & 0xFF00) != (pc & 0xFF00)) {
+            extra_cycles++;
+        }
+    }
     return 0;
 }
 
 uint16_t cpu::BPL() { 
-    fetch();
-    if (getFlag(N) == 0) pc += (int8_t)fetched;
+    if (getFlag(N) == 0) {
+        uint16_t old_pc = pc;
+        pc += addr_rel;
+        extra_cycles++;
+        if ((old_pc & 0xFF00) != (pc & 0xFF00)) {
+            extra_cycles++;
+        }
+    }
     return 0;
 }
 
 uint16_t cpu::BRK() { 
-    fetch();
+    pc++;
     bus_ptr->write(0x0100 + sp, (pc >> 8) & 0xFF);
     sp --;
     bus_ptr->write(0x0100 + sp, pc & 0xFF); 
     sp --;
     bus_ptr->write(0x0100 + sp, status | B | U);
     sp --;
-    pc = 0xFFFE;
+    setFlag(I, true);
+    uint16_t lo = bus_ptr->read(0xFFFE);
+    uint16_t hi = bus_ptr->read(0xFFFF);
+    pc = (hi << 8) | lo;
     return 1;
 }
 
 uint16_t cpu::BVC() { 
-    fetch();
-    if (getFlag(V) == 0) pc += (int8_t)fetched;
+    if (getFlag(V) == 0) {
+        uint16_t old_pc = pc;
+        pc += addr_rel;
+        extra_cycles++;
+        if ((old_pc & 0xFF00) != (pc & 0xFF00)) {
+            extra_cycles++;
+        }
+    }
     return 0;
 }
 
 uint16_t cpu::BVS() { 
-    fetch();
-    if (getFlag(V) == 1) pc += (int8_t)fetched;
+    if (getFlag(V) == 1) {
+        uint16_t old_pc = pc;
+        pc += addr_rel;
+        extra_cycles++;
+        if ((old_pc & 0xFF00) != (pc & 0xFF00)) {
+            extra_cycles++;
+        }
+    }
     return 0;
 }
 
@@ -519,28 +568,31 @@ uint16_t cpu::TYA() {
 uint16_t cpu::XXX() { return 0; }
 
 uint16_t cpu::IMP() { return 0; }
-uint16_t cpu::IMM() { return pc++; }
-uint16_t cpu::ZP0() { return bus_ptr->read(pc++); }
-uint16_t cpu::ZPX() { return (bus_ptr->read(pc++) + x) & 0xFF; }
-uint16_t cpu::ZPY() { return (bus_ptr->read(pc++) + y) & 0xFF; }
+uint16_t cpu::IMM() { addr_abs = pc++; return 0; }
+uint16_t cpu::ZP0() { addr_abs = bus_ptr->read(pc++); return 0; }
+uint16_t cpu::ZPX() { addr_abs = (bus_ptr->read(pc++) + x) & 0xFF; return 0; }
+uint16_t cpu::ZPY() { addr_abs = (bus_ptr->read(pc++) + y) & 0xFF; return 0; }
 
 uint16_t cpu::ABS()
 {
     uint16_t low = bus_ptr->read(pc++);
     uint16_t high = bus_ptr->read(pc++);
-    return (high << 8) | low;
+    addr_abs = (high << 8) | low;
+    return 0;
 }
 uint16_t cpu::ABX()
 {
     uint16_t low = bus_ptr->read(pc++);
     uint16_t high = bus_ptr->read(pc++);
-    return ((high << 8) | low) + x;
+    addr_abs = ((high << 8) | low) + x;
+    return (addr_abs & 0xFF00) != (high << 8);
 }
 uint16_t cpu::ABY()
 {
     uint16_t low = bus_ptr->read(pc++);
     uint16_t high = bus_ptr->read(pc++);
-    return ((high << 8) | low) + y;
+    addr_abs = ((high << 8) | low) + y;
+    return (addr_abs & 0xFF00) != (high << 8);
 }
 uint16_t cpu::IND()
 {
@@ -549,20 +601,29 @@ uint16_t cpu::IND()
     uint16_t ptr = (ptr_high << 8) | ptr_low;
     uint16_t low = bus_ptr->read(ptr);
     uint16_t high = bus_ptr->read((ptr & 0xFF00) | ((ptr + 1) & 0x00FF));
-    return (high << 8) | low;
+    addr_abs = (high << 8) | low;
+    return 0;
 }
 uint16_t cpu::IZX()
 {
     uint8_t ptr = (bus_ptr->read(pc++) + x) & 0xFF;
     uint16_t low = bus_ptr->read(ptr);
     uint16_t high = bus_ptr->read((ptr + 1) & 0xFF);
-    return (high << 8) | low;
+    addr_abs = (high << 8) | low;
+    return 0;
 }
 uint16_t cpu::IZY()
 {
     uint8_t ptr = bus_ptr->read(pc++);
     uint16_t low = bus_ptr->read(ptr);
     uint16_t high = bus_ptr->read((ptr + 1) & 0xFF);
-    return ((high << 8) | low) + y;
+    addr_abs = ((high << 8) | low) + y;
+    return (addr_abs & 0xFF00) != (high << 8);
 }
-uint16_t cpu::REL() { return bus_ptr->read(pc++); }
+uint16_t cpu::REL() {
+    addr_rel = bus_ptr->read(pc++);
+    if (addr_rel & 0x80) {
+        addr_rel |= 0xFF00;
+    }
+    return 0;
+}

@@ -15,10 +15,16 @@ int main(int argc, char* argv[]) {
 
     SDL_Window* window = SDL_CreateWindow("NES Emulator", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 256, 240, SDL_WINDOW_SHOWN);
     
-    SDL_Renderer* renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
-
     if (!window) {
         SDL_Log("Failed to create window: %s", SDL_GetError());
+        SDL_Quit();
+        return -1;
+    }
+
+    SDL_Renderer* renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+    if (!renderer) {
+        SDL_Log("Failed to create renderer: %s", SDL_GetError());
+        SDL_DestroyWindow(window);
         SDL_Quit();
         return -1;
     }
@@ -48,21 +54,22 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        nes_bus.cpu_instance.execute_instruction();
-
-        for(int i=0; i<3 * 10; i++) {
-            nes_bus.ppu_instance.clock();
-            
-            if(nes_bus.ppu_instance.nmi) {
-                nes_bus.ppu_instance.nmi = false;
-                nes_bus.cpu_instance.nmi();
-            }
-        }
-        
         nes_bus.ppu_instance.frame_complete = false;
 
-        nes_bus.ppu_instance.draw_pattern_table(0);
-        nes_bus.ppu_instance.draw_pattern_table(1);
+        while (!nes_bus.ppu_instance.frame_complete && !quit) {
+            nes_bus.cpu_instance.execute_instruction();
+
+            for (int i = 0; i < 3 * nes_bus.cpu_instance.last_cycles; i++) {
+                nes_bus.ppu_instance.clock();
+
+                if (nes_bus.ppu_instance.nmi) {
+                    nes_bus.ppu_instance.nmi = false;
+                    nes_bus.cpu_instance.nmi();
+                }
+            }
+        }
+
+        nes_bus.ppu_instance.render_screen();
 
         SDL_UpdateTexture(texture, NULL, nes_bus.ppu_instance.screen.data(), 256 * sizeof(uint32_t));
 

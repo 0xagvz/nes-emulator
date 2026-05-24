@@ -19,12 +19,21 @@ class ppu{
         bool frame_complete = false;
 
         void clock();
+        void render_screen();
         void draw_pattern_table(uint8_t index);
 
         uint8_t status = 0x00;
         bool nmi = false;
 
     private:
+        uint8_t control = 0x00;
+        uint8_t mask = 0x00;
+        uint8_t ppu_data_buffer = 0x00;
+        uint16_t vram_addr = 0x0000;
+        uint16_t tram_addr = 0x0000;
+        uint8_t fine_x = 0x00;
+        bool address_latch = false;
+
         std::array<uint8_t, 2048> vram;
         std::array<uint8_t, 32> palette;
 
