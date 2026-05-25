@@ -2,6 +2,7 @@
 #include "bus.h"
 #include <iostream>
 #include <memory>
+#include <chrono>
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -48,6 +49,10 @@ int main(int argc, char* argv[]) {
     bool quit = false;
     SDL_Event event;
 
+    // FPS counter
+    int frame_count = 0;
+    auto last_time = std::chrono::high_resolution_clock::now();
+
     while (!quit) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
@@ -72,6 +77,18 @@ int main(int argc, char* argv[]) {
 
 
         SDL_UpdateTexture(texture, NULL, nes_bus.ppu_instance.screen.data(), 256 * sizeof(uint32_t));
+
+        // FPS counter
+        frame_count++;
+        auto current_time = std::chrono::high_resolution_clock::now();
+        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(current_time - last_time).count();
+        
+        if (elapsed >= 1000) {
+            double fps = (frame_count * 1000.0) / elapsed;
+            std::cout << "FPS: " << fps << std::endl;
+            frame_count = 0;
+            last_time = current_time;
+        }
 
         SDL_RenderClear(renderer);
         SDL_RenderCopy(renderer, texture, NULL, NULL);

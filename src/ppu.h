@@ -18,6 +18,20 @@ class ppu{
         std::array<uint32_t, 256 * 240> screen;
         bool frame_complete = false;
 
+
+        struct RenderSprite {
+            uint8_t y;
+            uint8_t x;
+            uint8_t index;
+            uint8_t attribute;
+            uint8_t pallete;
+            bool flipX;
+            bool flipY;
+        };
+
+        std::array<RenderSprite, 8> scanline_sprites{};
+
+        int scanline_sprite_count = 0;
         std::array<uint8_t, 256> OAM;
 
         uint8_t oam_addr;
@@ -47,6 +61,7 @@ class ppu{
         uint8_t get_control() { return control; }
         uint8_t ppu_read_public(uint16_t addr) { return ppu_read(addr); }
     private:
+        void build_visible_sprites(int y);
         uint8_t mask = 0x00;
         uint8_t ppu_data_buffer = 0x00;
         uint16_t vram_addr = 0x0000;

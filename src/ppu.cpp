@@ -166,7 +166,7 @@ void ppu::draw_pattern_table(uint8_t index) {
                 lsb >>= 1;
                 msb >>= 1;
 
-                int screen_x = (tile_x * 8) + (7 - col) + (index * 128); // index0 a la izq, index1 a la dcha
+                int screen_x = (tile_x * 8) + (7 - col) + (index * 128); 
                 int screen_y = tile_y * 8 + row;
                 
                 screen[screen_y * 256 + screen_x] = colors[pixel];
@@ -198,8 +198,30 @@ void ppu::set_sprite(uint8_t index, const OAMData& data) {
     OAM[index * 4 + 2] = attr;
     OAM[index * 4 + 3] = data.x;
 }
+void ppu::build_visible_sprites(int y) {
+    scanline_sprite_count = 0;
 
-void ppu::clock(){
+    // Sprites 8x8 como en tu código actual
+    for (int i = 0; i < 64; ++i) {
+        auto s = get_sprite(i);
+
+        if (y < s.y || y >= s.y + 8) {
+            continue;
+        }
+
+        if (scanline_sprite_count < 8) {
+            scanline_sprites[scanline_sprite_count++] = {
+                s.y, s.x, s.index, s.attribute, s.pallete, s.flipX, s.flipY
+            };
+        } else {
+            // Sprite overflow
+            status |= 0x20;
+            break;
+        }
+    }
+}
+
+void ppu::clock() {
     static const uint32_t nes_palette[64] = {
         0xFF545454, 0xFF001E74, 0xFF081090, 0xFF300088, 0xFF440064, 0xFF5C0030, 0xFF540400, 0xFF3C1800,
         0xFF202A00, 0xFF083A00, 0xFF004000, 0xFF003C00, 0xFF00323C, 0xFF000000, 0xFF000000, 0xFF000000,
@@ -211,60 +233,77 @@ void ppu::clock(){
         0xFFCCD278, 0xFFB4DE78, 0xFFA8E290, 0xFF98E2B4, 0xFFA0D6E4, 0xFFA0A2A0, 0xFF000000, 0xFF000000
     };
 
+    const bool show_bg = (mask & 0x08) != 0;
+    const bool show_sprites = (mask & 0x10) != 0;
+    const bool show_bg_left = (mask & 0x02) != 0;
+    const bool show_sprites_left = (mask & 0x04) != 0;
+
     if (scanline >= 0 && scanline < 240) {
+        if (cycle == 0) {
+            build_visible_sprites(scanline);
+        }
+
         if (cycle >= 1 && cycle <= 256) {
-            int x = cycle - 1;
-            int y = scanline;
+            const int x = cycle - 1;
+            const int y = scanline;
 
             uint8_t bg_pixel = 0;
             uint8_t bg_palette = 0;
             bool bg_opaque = false;
 
-            if (mask & 0x08) { 
-                uint16_t base_nt_x = (tram_addr >> 10) & 0x01;
-                uint16_t base_nt_y = (tram_addr >> 11) & 0x01;
-                uint16_t base_coarse_x = tram_addr & 0x001F;
-                uint16_t base_coarse_y = (tram_addr >> 5) & 0x001F;
-                uint16_t base_fine_y = (tram_addr >> 12) & 0x07;
+            if (show_bg && (x >= 8 || show_bg_left)) {
+                const uint16_t base_nt_x = (tram_addr >> 10) & 0x01;
+                const uint16_t base_nt_y = (tram_addr >> 11) & 0x01;
+                const uint16_t base_coarse_x = tram_addr & 0x001F;
+                const uint16_t base_coarse_y = (tram_addr >> 5) & 0x001F;
+                const uint16_t base_fine_y = (tram_addr >> 12) & 0x07;
 
-                uint16_t world_x = (base_nt_x * 256) + (base_coarse_x * 8) + fine_x + x;
-                uint16_t world_y = (base_nt_y * 240) + (base_coarse_y * 8) + base_fine_y + y;
+                const int bg_x0 = (base_nt_x * 256) + (base_coarse_x * 8) + fine_x;
+                const int bg_y = (base_nt_y * 240) + (base_coarse_y * 8) + base_fine_y + y;
 
-                uint16_t tile_x = (world_x / 8) % 32;
-                uint16_t tile_y = (world_y / 8) % 30;
-                uint16_t nt_x = (world_x / 256) % 2;
-                uint16_t nt_y = (world_y / 240) % 2;
+                const int world_x = bg_x0 + x;
+                const uint16_t tile_x = (world_x >> 3) & 31;
+                const uint16_t tile_y = (bg_y >> 3) % 30;
+                const uint16_t nt_x = (world_x >> 8) & 1;
+                const uint16_t nt_y = (bg_y / 240) & 1;
 
-                uint16_t nt_addr = 0x2000 + ((nt_y * 2) + nt_x) * 0x0400;
-                uint8_t tile = ppu_read(nt_addr + (tile_y * 32) + tile_x);
+                const uint16_t nt_addr = 0x2000 + ((nt_y * 2) + nt_x) * 0x0400;
+                const uint8_t tile = ppu_read(nt_addr + (tile_y * 32) + tile_x);
 
-                uint16_t at_addr = nt_addr + 0x03C0 + (tile_y / 4) * 8 + (tile_x / 4);
-                uint8_t attribute = ppu_read(at_addr);
-                uint8_t quadrant = ((tile_y & 0x02) << 1) | (tile_x & 0x02);
+                const uint16_t at_addr = nt_addr + 0x03C0 + (tile_y / 4) * 8 + (tile_x / 4);
+                const uint8_t attribute = ppu_read(at_addr);
+                const uint8_t quadrant = ((tile_y & 0x02) ? 4 : 0) | ((tile_x & 0x02) ? 2 : 0);
                 bg_palette = (attribute >> quadrant) & 0x03;
 
-                uint16_t bg_table = (control & 0x10) ? 0x1000 : 0x0000;
-                uint8_t fine_y_bg = world_y & 0x07;
-                uint8_t fine_x_bg = world_x & 0x07;
-                uint16_t pattern_addr = bg_table + tile * 16 + fine_y_bg;
-                uint8_t lsb = ppu_read(pattern_addr);
-                uint8_t msb = ppu_read(pattern_addr + 8);
-                uint8_t bit = 7 - fine_x_bg;
+                const uint16_t bg_table = (control & 0x10) ? 0x1000 : 0x0000;
+                const uint8_t fine_y_bg = bg_y & 0x07;
+                const uint8_t fine_x_bg = world_x & 0x07;
+
+                const uint16_t pattern_addr = bg_table + tile * 16 + fine_y_bg;
+                const uint8_t lsb = ppu_read(pattern_addr);
+                const uint8_t msb = ppu_read(pattern_addr + 8);
+                const uint8_t bit = 7 - fine_x_bg;
+
                 bg_pixel = ((lsb >> bit) & 0x01) | (((msb >> bit) & 0x01) << 1);
                 bg_opaque = (bg_pixel != 0);
             }
 
-            uint8_t bg_entry = ppu_read(bg_pixel ? (0x3F00 + (bg_palette * 4 + bg_pixel)) : 0x3F00) & 0x3F;
+            uint8_t bg_entry = 0x00;
+            if (bg_opaque) {
+                bg_entry = ppu_read(0x3F00 + (bg_palette << 2) + bg_pixel) & 0x3F;
+            } else {
+                bg_entry = ppu_read(0x3F00) & 0x3F;
+            }
+
             uint32_t final_color = nes_palette[bg_entry];
             bool sprite0_hit = false;
 
-            if (mask & 0x10) {
-                uint16_t sprite_table = (control & 0x08) ? 0x1000 : 0x0000;
+            if (show_sprites && (x >= 8 || show_sprites_left)) {
+                for (int s = 0; s < scanline_sprite_count; ++s) {
+                    const auto& sprite = scanline_sprites[s];
 
-                for (int i = 63; i >= 0; i--) { 
-                    auto sprite = get_sprite(i);
-                    int spriteX = sprite.x;
-                    int spriteY = sprite.y;
+                    const int spriteX = sprite.x;
+                    const int spriteY = sprite.y;
 
                     if (x < spriteX || x >= spriteX + 8) continue;
                     if (y < spriteY || y >= spriteY + 8) continue;
@@ -272,28 +311,30 @@ void ppu::clock(){
                     int col = x - spriteX;
                     int row = y - spriteY;
 
-                    int flipped_row = sprite.flipY ? (7 - row) : row;
-                    int flipped_col = sprite.flipX ? (7 - col) : col;
+                    if (sprite.flipY) row = 7 - row;
+                    if (sprite.flipX) col = 7 - col;
 
-                    uint16_t pattern_addr = sprite_table + sprite.index * 16 + flipped_row;
-                    uint8_t lsb = ppu_read(pattern_addr);
-                    uint8_t msb = ppu_read(pattern_addr + 8);
-                    uint8_t bit = 7 - flipped_col;
-                    uint8_t sp_pixel = ((lsb >> bit) & 0x01) | (((msb >> bit) & 0x01) << 1);
+                    const uint16_t sprite_table = (control & 0x08) ? 0x1000 : 0x0000;
+                    const uint16_t pattern_addr = sprite_table + sprite.index * 16 + row;
 
+                    const uint8_t lsb = ppu_read(pattern_addr);
+                    const uint8_t msb = ppu_read(pattern_addr + 8);
+                    const uint8_t bit = 7 - col;
+
+                    const uint8_t sp_pixel = ((lsb >> bit) & 0x01) | (((msb >> bit) & 0x01) << 1);
                     if (sp_pixel == 0) continue;
 
-                    if (i == 0 && bg_opaque) {
+                    if (s == 0 && bg_opaque) {
                         sprite0_hit = true;
                     }
 
-                    bool behind_bg = (sprite.attribute & 0x20) != 0;
+                    const bool behind_bg = (sprite.attribute & 0x20) != 0;
                     if (behind_bg && bg_opaque) {
                         continue;
                     }
 
-                    int palette_base = 0x3F10 + (sprite.pallete & 0x03) * 4;
-                    uint8_t sp_entry = ppu_read(palette_base + sp_pixel) & 0x3F;
+                    const int palette_base = 0x3F10 + ((sprite.pallete & 0x03) << 2);
+                    const uint8_t sp_entry = ppu_read(palette_base + sp_pixel) & 0x3F;
                     final_color = nes_palette[sp_entry];
                     break;
                 }
@@ -307,23 +348,21 @@ void ppu::clock(){
         }
     }
 
-    // VBlank
     if (scanline == 241 && cycle == 1) {
-        status |= (1 << 7);
+        status |= 0x80;
         frame_complete = true;
         if (control & 0x80) {
             nmi = true;
         }
     }
 
-    // Pre-render scanline
     if (scanline == -1 && cycle == 1) {
-        status &= ~(1 << 7);
-        status &= ~(1 << 6);
+        status &= ~0x80;
+        status &= ~0x40;
+        status &= ~0x20;
         frame_complete = false;
     }
 
-    // Avanzar ciclo/scanline
     cycle++;
     if (cycle >= 341) {
         cycle = 0;
