@@ -56,7 +56,7 @@ The emulator passes the [nestest ROM](https://github.com/christopherpow/nes-test
 - [ ] Implement APU support for audio emulation
 - [ ] Improve games compatibility
 - [ ] Add Xbox controller support
-- [ ] Fix clock synchronization issues
+- [x] Fix clock synchronization issues
 
 ## References
 
