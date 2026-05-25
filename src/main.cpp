@@ -1,6 +1,7 @@
 #include <SDL2/SDL.h>
 #include "bus.h"
 #include <iostream>
+#include <memory>
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -32,11 +33,11 @@ int main(int argc, char* argv[]) {
     SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 256, 240);
 
     bus nes_bus;
-    cartridge* cart;
+    std::unique_ptr<cartridge> cart;
     try {
-        cart = new cartridge(argv[1]);
-        nes_bus.cart = cart;
-        nes_bus.ppu_instance.cart = cart;
+        cart = std::make_unique<cartridge>(argv[1]);
+        nes_bus.cart = cart.get();
+        nes_bus.ppu_instance.cart = cart.get();
     } catch (const std::exception& e) {
         std::cerr << "Error loading cart: " << e.what() << "\n";
         return -1;
@@ -69,7 +70,6 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        nes_bus.ppu_instance.render_screen();
 
         SDL_UpdateTexture(texture, NULL, nes_bus.ppu_instance.screen.data(), 256 * sizeof(uint32_t));
 

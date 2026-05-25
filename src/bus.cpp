@@ -12,6 +12,12 @@ uint8_t bus::write(uint16_t ram_address, uint8_t data) {
     } else if (ram_address < 0x4000) {
         // PPU (Mirrored every 8 bytes)
         ppu_instance.write(ram_address & 0x0007, data);
+    } else if (ram_address ==  0x4014) {
+        uint16_t base_addr = (uint16_t)data << 8;
+        for (int i = 0; i < 256; i++) {
+            ppu_instance.OAM[i] = read(base_addr + i);
+        }
+        return 0;
     } else if (ram_address < 0x4018) {
         // APU and I/O
     } else if (ram_address < 0x4020) {

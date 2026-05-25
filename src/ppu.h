@@ -18,8 +18,24 @@ class ppu{
         std::array<uint32_t, 256 * 240> screen;
         bool frame_complete = false;
 
+        std::array<uint8_t, 256> OAM;
+
+        uint8_t oam_addr;
+        struct OAMData {
+            uint8_t y; // pos y
+            uint8_t index; // Layer of the sprite (0-63) in the screen
+            uint8_t attribute; // bit 0-1 palette, bit 5 priority, bit 6-7 flip
+            uint8_t x; // pos x
+            bool flipY; // bit 7 of attribute, flip vertical
+            bool flipX; // bit 6 of attribute, flip horizontal
+            uint8_t pallete; // bit 0-1 of attribute, palette index
+        };
+
+        OAMData get_sprite(uint8_t index);
+        void set_sprite(uint8_t index, const OAMData& data);
+        
         void clock();
-        void render_screen();
+
         void draw_pattern_table(uint8_t index);
 
         uint8_t status = 0x00;
@@ -27,6 +43,10 @@ class ppu{
 
     private:
         uint8_t control = 0x00;
+    public:
+        uint8_t get_control() { return control; }
+        uint8_t ppu_read_public(uint16_t addr) { return ppu_read(addr); }
+    private:
         uint8_t mask = 0x00;
         uint8_t ppu_data_buffer = 0x00;
         uint16_t vram_addr = 0x0000;
@@ -39,4 +59,5 @@ class ppu{
 
         int16_t scanline = 0;  
         int16_t cycle    = 0;  
+
 };

@@ -21,10 +21,16 @@ cartridge::cartridge(const std::string &file) {
     prg.resize(prg_banks * 16384);
     ifs.read(reinterpret_cast<char*>(prg.data()), prg.size());
 
-    chr.resize(chr_banks * 8192);
-    ifs.read(reinterpret_cast<char*>(chr.data()), chr.size());
+    if (chr_banks == 0) {
+        chr.resize(8192);
+    } else {
+        chr.resize(chr_banks * 8192);
+        ifs.read(reinterpret_cast<char*>(chr.data()), chr.size());
+    }
 
 };
+
+cartridge::~cartridge() = default;
 
 bool cartridge::read(uint16_t addr, uint8_t &data) {
     if (addr >= 0x8000) {
@@ -44,15 +50,17 @@ bool cartridge::write(uint16_t addr, uint8_t data) {
 
 bool cartridge::ppu_read(uint16_t addr, uint8_t &data) {
     if (addr <= 0x1FFF) {
-        data = chr[addr];
-        return true;
+        if (addr < chr.size()) {
+            data = chr[addr];
+            return true;
+        }
     }
     return false;
 }
 
 bool cartridge::ppu_write(uint16_t addr, uint8_t data) {
     if (addr <= 0x1FFF) {
-        if (chr_banks == 0) {
+        if (chr_banks == 0 && addr < chr.size()) {
             chr[addr] = data;
             return true;
         }
