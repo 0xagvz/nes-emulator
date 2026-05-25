@@ -25,6 +25,7 @@ uint8_t ppu::read(uint16_t addr) {
         }
         case 0x0007: {
             uint8_t data = ppu_read(vram_addr);
+            vram_addr += ((control & 0x04) ? 32 : 1);
             if (vram_addr >= 0x3F00) {
                 ppu_data_buffer = data;
                 return data;
@@ -200,12 +201,13 @@ void ppu::set_sprite(uint8_t index, const OAMData& data) {
 }
 void ppu::build_visible_sprites(int y) {
     scanline_sprite_count = 0;
+    const int sprite_height = (control & 0x20) ? 16 : 8;
 
-    // Sprites 8x8 como en tu código actual
     for (int i = 0; i < 64; ++i) {
         auto s = get_sprite(i);
 
-        if (y < s.y || y >= s.y + 8) {
+        const int sprite_y = s.y + 1;
+        if (y < sprite_y || y >= sprite_y + sprite_height) {
             continue;
         }
 
@@ -214,7 +216,6 @@ void ppu::build_visible_sprites(int y) {
                 s.y, s.x, s.index, s.attribute, s.pallete, s.flipX, s.flipY
             };
         } else {
-            // Sprite overflow
             status |= 0x20;
             break;
         }
@@ -240,6 +241,7 @@ void ppu::clock() {
 
     if (scanline >= 0 && scanline < 240) {
         if (cycle == 0) {
+            render_vram_addr = tram_addr;
             build_visible_sprites(scanline);
         }
 
@@ -252,11 +254,11 @@ void ppu::clock() {
             bool bg_opaque = false;
 
             if (show_bg && (x >= 8 || show_bg_left)) {
-                const uint16_t base_nt_x = (tram_addr >> 10) & 0x01;
-                const uint16_t base_nt_y = (tram_addr >> 11) & 0x01;
-                const uint16_t base_coarse_x = tram_addr & 0x001F;
-                const uint16_t base_coarse_y = (tram_addr >> 5) & 0x001F;
-                const uint16_t base_fine_y = (tram_addr >> 12) & 0x07;
+                const uint16_t base_nt_x = (render_vram_addr >> 10) & 0x01;
+                const uint16_t base_nt_y = (render_vram_addr >> 11) & 0x01;
+                const uint16_t base_coarse_x = render_vram_addr & 0x001F;
+                const uint16_t base_coarse_y = (render_vram_addr >> 5) & 0x001F;
+                const uint16_t base_fine_y = (render_vram_addr >> 12) & 0x07;
 
                 const int bg_x0 = (base_nt_x * 256) + (base_coarse_x * 8) + fine_x;
                 const int bg_y = (base_nt_y * 240) + (base_coarse_y * 8) + base_fine_y + y;
@@ -301,21 +303,33 @@ void ppu::clock() {
             if (show_sprites && (x >= 8 || show_sprites_left)) {
                 for (int s = 0; s < scanline_sprite_count; ++s) {
                     const auto& sprite = scanline_sprites[s];
+                    const int sprite_height = (control & 0x20) ? 16 : 8;
 
                     const int spriteX = sprite.x;
-                    const int spriteY = sprite.y;
+                    const int spriteY = sprite.y + 1;
 
                     if (x < spriteX || x >= spriteX + 8) continue;
-                    if (y < spriteY || y >= spriteY + 8) continue;
+                    if (y < spriteY || y >= spriteY + sprite_height) continue;
 
                     int col = x - spriteX;
                     int row = y - spriteY;
 
-                    if (sprite.flipY) row = 7 - row;
+                    if (sprite.flipY) row = sprite_height - 1 - row;
                     if (sprite.flipX) col = 7 - col;
 
-                    const uint16_t sprite_table = (control & 0x08) ? 0x1000 : 0x0000;
-                    const uint16_t pattern_addr = sprite_table + sprite.index * 16 + row;
+                    uint16_t sprite_table = (control & 0x08) ? 0x1000 : 0x0000;
+                    uint16_t sprite_index = sprite.index;
+
+                    if (control & 0x20) {
+                        sprite_table = (sprite.index & 0x01) ? 0x1000 : 0x0000;
+                        sprite_index &= 0xFE;
+                        if (row >= 8) {
+                            sprite_index++;
+                            row -= 8;
+                        }
+                    }
+
+                    const uint16_t pattern_addr = sprite_table + sprite_index * 16 + row;
 
                     const uint8_t lsb = ppu_read(pattern_addr);
                     const uint8_t msb = ppu_read(pattern_addr + 8);

@@ -3,6 +3,7 @@
 #include "cartridge.h"
 #include "ppu.h"
 #include "cpu.h"
+#include "joypad.h"
 
 class bus {
     public:
@@ -16,4 +17,6 @@ class bus {
     cartridge *cart = nullptr;
     ppu ppu_instance;
     cpu cpu_instance{this};
+    joypad controller1;
+    joypad controller2;
 };

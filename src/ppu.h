@@ -66,6 +66,7 @@ class ppu{
         uint8_t ppu_data_buffer = 0x00;
         uint16_t vram_addr = 0x0000;
         uint16_t tram_addr = 0x0000;
+        uint16_t render_vram_addr = 0x0000;
         uint8_t fine_x = 0x00;
         bool address_latch = false;
 

@@ -48,6 +48,24 @@ int main(int argc, char* argv[]) {
 
     bool quit = false;
     SDL_Event event;
+    auto release_all_buttons = [&]() {
+        for (int button = joypad::A; button <= joypad::Right; ++button) {
+            nes_bus.controller1.set_button_state(static_cast<uint8_t>(button), false);
+            nes_bus.controller2.set_button_state(static_cast<uint8_t>(button), false);
+        }
+    };
+    auto poll_keyboard_state = [&]() {
+        SDL_PumpEvents();
+        const Uint8* keys = SDL_GetKeyboardState(nullptr);
+        nes_bus.controller1.set_button_state(joypad::A, keys[SDL_SCANCODE_Z]);
+        nes_bus.controller1.set_button_state(joypad::B, keys[SDL_SCANCODE_X]);
+        nes_bus.controller1.set_button_state(joypad::Start, keys[SDL_SCANCODE_RETURN] || keys[SDL_SCANCODE_KP_ENTER]);
+        nes_bus.controller1.set_button_state(joypad::Select, keys[SDL_SCANCODE_RSHIFT] || keys[SDL_SCANCODE_LSHIFT]);
+        nes_bus.controller1.set_button_state(joypad::Up, keys[SDL_SCANCODE_UP]);
+        nes_bus.controller1.set_button_state(joypad::Down, keys[SDL_SCANCODE_DOWN]);
+        nes_bus.controller1.set_button_state(joypad::Left, keys[SDL_SCANCODE_LEFT]);
+        nes_bus.controller1.set_button_state(joypad::Right, keys[SDL_SCANCODE_RIGHT]);
+    };
 
     // FPS counter
     int frame_count = 0;
@@ -57,8 +75,11 @@ int main(int argc, char* argv[]) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
                 quit = true;
+            } else if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+                release_all_buttons();
             }
         }
+        poll_keyboard_state();
 
         nes_bus.ppu_instance.frame_complete = false;
 

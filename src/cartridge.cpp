@@ -9,7 +9,6 @@ cartridge::cartridge(const std::string &file) {
         throw std::runtime_error("Failed to open game: " + file);
     }
 
-    // Read the header
     uint8_t header[16];
     ifs.read(reinterpret_cast<char*>(header), 16);
     chr_banks = header[5];

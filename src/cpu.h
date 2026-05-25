@@ -59,6 +59,11 @@ class cpu{
         uint16_t TSX(); uint16_t TXA(); uint16_t TXS(); uint16_t TYA();
         uint16_t XXX();
         
+        uint16_t LAX(); uint16_t SAX(); uint16_t SLO(); uint16_t RLA();
+        uint16_t SRE(); uint16_t RRA(); uint16_t DCP(); uint16_t ISC();
+        uint16_t ALR(); uint16_t ANC(); uint16_t ANE(); uint16_t ARR();
+        uint16_t AXS(); uint16_t LAS(); uint16_t TAS(); uint16_t KIL();
+        
         // Registers
         uint8_t opcode;
         uint8_t last_cycles = 0;

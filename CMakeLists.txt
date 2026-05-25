@@ -3,7 +3,7 @@ project(nes_emulator)
 
 set(CMAKE_CXX_STANDARD 17)
 
-file(GLOB SOURCES "src/*.cpp")
+file(GLOB SOURCES CONFIGURE_DEPENDS "src/*.cpp")
 
 find_package(SDL2 REQUIRED)
 
