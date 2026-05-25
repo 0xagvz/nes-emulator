@@ -1,6 +1,7 @@
 name: Build & Release
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - 'v*'
@@ -9,77 +10,35 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            artifact_name: nes_emulator
-            asset_name: nes_emulator-linux
-
-          - os: windows-latest
-            artifact_name: nes_emulator.exe
-            asset_name: nes_emulator-windows.exe
-
-          - os: macos-latest
-            artifact_name: nes_emulator
-            asset_name: nes_emulator-macos
+  build-linux:
+    name: Build Linux
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install SDL2 (Linux)
-        if: runner.os == 'Linux'
+      - name: Install SDL2
         run: |
           sudo apt update
           sudo apt install -y libsdl2-dev
 
-      - name: Install SDL2 (macOS)
-        if: runner.os == 'macOS'
-        run: brew install sdl2
-
-      - name: Setup MSVC environment
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Install SDL2 (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          vcpkg install sdl2:x64-windows
-          echo "CMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> $env:GITHUB_ENV
-        shell: powershell
-
       - name: Configure CMake
-        run: |
-          cmake -B build \
-            -DCMAKE_BUILD_TYPE=Release \
-            ${{ runner.os == 'Windows' && format('-DCMAKE_TOOLCHAIN_FILE={0}', env.CMAKE_TOOLCHAIN_FILE) || '' }}
-        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build -j$(nproc)
 
-      - name: Prepare artifact (Linux/macOS)
-        if: runner.os != 'Windows'
+      - name: Package
         run: |
           mkdir release
-          cp build/${{ matrix.artifact_name }} release/${{ matrix.asset_name }}
+          cp build/nes_emulator release/
 
-      - name: Prepare artifact (Windows)
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          mkdir release
-          Copy-Item "build/Release/${{ matrix.artifact_name }}" "release/${{ matrix.asset_name }}"
+          tar -czf nes_emulator-linux.tar.gz -C release .
 
-      - name: Upload Release
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: release/*
+          files: nes_emulator-linux.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
