@@ -27,11 +27,17 @@ cartridge::cartridge(const std::string &file) {
         ifs.read(reinterpret_cast<char*>(chr.data()), chr.size());
     }
 
+    sram.resize(8192, 0);
+
 };
 
 cartridge::~cartridge() = default;
 
 bool cartridge::read(uint16_t addr, uint8_t &data) {
+    if (addr >= 0x6000 && addr < 0x8000) {
+        data = sram[addr & 0x1FFF];
+        return true;
+    }
     if (addr >= 0x8000) {
         data = prg[addr % prg.size()];
         return true;
@@ -40,6 +46,10 @@ bool cartridge::read(uint16_t addr, uint8_t &data) {
 }
 
 bool cartridge::write(uint16_t addr, uint8_t data) {
+    if (addr >= 0x6000 && addr < 0x8000) {
+        sram[addr & 0x1FFF] = data;
+        return true;
+    }
     if (addr >= 0x8000) {
         prg[addr % prg.size()] = data;
         return true;

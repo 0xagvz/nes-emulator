@@ -11,5 +11,5 @@ uint8_t ram::read(uint16_t address) {
 }
 
 void ram::write(uint16_t address, uint8_t data) {
-    memory[address % 0x2000] = data;
+    memory[address & 0x07FF] = data;
 }
